@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Our 2027 Work Calendar</title>
+<meta name="claude:search" content="A month-by-month 2027 calendar comparing two shift schedules, Yageo and ChipMOS, with days when both are off outlined. Has a combined view, the original calendars for each month, and a list of best days to meet, including leave and overtime-cancel options. Also known as a shift calendar or schedule overlap viewer.">
 <style>
 :root{--bg:#F6F4EF;--card:#FFFFFF;--ink:#1F2328;--mute:#6B6F76;--line:#E2DED4;--off:#5DB56A;--yot:#F2C94C;--cot:#E0574D;--work:#ECE9E1;--acc:#1F2328;color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15171A;--card:#1D2024;--ink:#ECEAE4;--mute:#9A9EA5;--line:#2F3338;--off:#3F9150;--yot:#C9A227;--cot:#B8463D;--work:#2A2D31;--acc:#ECEAE4;color-scheme:dark}}
@@ -124,18 +125,27 @@ function render(){
 function LW(){
  if(LW.c)return LW.c;
  const D=[];for(let m=1;m<=12;m++)for(let d=1;d<=dim(m);d++){const y=yc(m,d),c=cc(m,d);D.push({m,d,y,c,k:yoff(y)?"f":y=="Y"?"o":"w",s:coff(c)?"f":c=="T"?"m":"w"})}
- const nf=x=>(x.k!="f"?1:0)+(x.s!="f"?1:0),both=x=>x.k=="f"&&x.s=="f",ok=[];
- for(let L=2;L<=6;L++)for(let i=0;i+L<=D.length;i++){const w=D.slice(i,i+L);if(w.reduce((a,x)=>a+nf(x),0)==1&&w.some(both))ok.push({i,L,w})}
- const mx=ok.filter(a=>!ok.some(b=>b!==a&&b.i<=a.i&&b.i+b.L>=a.i+a.L)).sort((a,b)=>b.L-a.L||a.i-b.i);
- mx.forEach(o=>{const x=o.w.find(z=>nf(z)==1);o.lv=x;o.who=x.k!="f"?"Karl":"Sheila";o.ty=(x.k!="f"?x.k=="o":x.s=="m")?"overtime day":"regular work day"});
- return LW.c=mx;
+ const both=x=>x.k=="f"&&x.s=="f",all=[];
+ for(let L=1;L<=7;L++)for(let i=0;i+L<=D.length;i++){
+  const w=D.slice(i,i+L),ot=w.filter(x=>x.k=="o"),lv=[];
+  w.forEach(x=>{if(x.k=="w")lv.push({x,who:"Karl",ty:"regular work"});if(x.s!="f")lv.push({x,who:"Sheila",ty:x.s=="m"?"overtime":"regular work"})});
+  if(ot.length>1||lv.length>1)continue;
+  const cat=lv.length?(ot.length?"cl":"lv"):(ot.length?"co":"");
+  if(!cat||(cat!="co"&&(L<2||!w.some(both)))||(cat=="cl"&&L<3))continue;
+  all.push({i,L,w,cat,ot:ot[0],lv:lv[0],key:ot[0]||lv[0].x});
+ }
+ return LW.c=all.filter(a=>!all.some(b=>b!==a&&b.cat==a.cat&&b.i<=a.i&&b.i+b.L>=a.i+a.L)).sort((a,b)=>b.L-a.L||a.i-b.i);
 }
+const SH=x=>MN[x.m-1].slice(0,3)+" "+x.d;
+const WD=x=>new Date(2027,x.m-1,x.d).toLocaleDateString("en-US",{weekday:"short"});
+const LAB=w=>{const a=w[0],b=w[w.length-1];if(w.length==1)return WD(a)+", "+SH(a);return WD(a)+"-"+WD(b)+", "+SH(a)+(a.m==b.m?"-"+b.d:" - "+SH(b))};
+const WHAT=o=>o.cat=="co"?"Karl cancels OT "+SH(o.ot):o.cat=="lv"?o.lv.who+" leave "+SH(o.lv.x)+" ("+o.lv.ty+")":"Karl cancels OT "+SH(o.ot)+" + "+o.lv.who+" leave "+SH(o.lv.x);
 function recHtml(m,both){
- const sh=x=>MN[x.m-1].slice(0,3)+" "+x.d,wd=x=>new Date(2027,x.m-1,x.d).toLocaleDateString("en-US",{weekday:"short"});
- const lab=w=>{const a=w[0],b=w[w.length-1];return wd(a)+"-"+wd(b)+", "+sh(a)+(a.m==b.m?"-"+b.d:" - "+sh(b))};
  let h=`<div class="ri"><b>Same rest day</b><span>${both.length?both.map(d=>MN[m-1].slice(0,3)+" "+d).join(", "):"None"}</span></div>`;
- const w=LW().filter(o=>o.lv.m==m).slice(0,6);
- h+=`<div class="rh">Best days to take 1 leave</div>`+(w.length?w.map(o=>`<div class="ri"><span><b>${lab(o.w)}</b><br><small>${o.who} leave ${sh(o.lv)} (${o.ty})</small></span><span>${o.L} days off</span></div>`).join(""):`<div class="ri"><span>None this month</span></div>`);
+ [["co","Karl cancels 1 overtime (no leave)",4],["lv","Best days to take 1 leave",6],["cl","Cancel overtime + 1 leave",4]].forEach(([c,t,n])=>{
+  const w=LW().filter(o=>o.cat==c&&o.key.m==m).slice(0,n);
+  h+=`<div class="rh">${t}</div>`+(w.length?w.map(o=>`<div class="ri"><span><b>${LAB(o.w)}</b><br><small>${WHAT(o)}</small></span><span>${o.L} ${o.L==1?"day":"days"} off</span></div>`).join(""):`<div class="ri"><span>None this month</span></div>`);
+ });
  return h;
 }
 function combined(){
@@ -178,27 +188,17 @@ function tab(n){V=n;$("v1").hidden=n!=1;$("v2").hidden=n!=2;$("v3").hidden=n!=3;
 $("t1").onclick=()=>tab(1);$("t2").onclick=()=>tab(2);$("t3").onclick=()=>tab(3);
 function best(){
  const D=[];for(let m=1;m<=12;m++)for(let d=1;d<=dim(m);d++){const y=yc(m,d),c=cc(m,d);D.push({m,d,y,c,k:yoff(y)?"f":y=="Y"?"o":"w",s:coff(c)?"f":c=="T"?"m":"w"})}
- const wd=x=>new Date(2027,x.m-1,x.d).toLocaleDateString("en-US",{weekday:"short"});
- const short=x=>MN[x.m-1].slice(0,3)+" "+x.d;
- const lab=w=>{const a=w[0],b=w[w.length-1];if(w.length==1)return wd(a)+", "+short(a);return wd(a)+"-"+wd(b)+", "+short(a)+(a.m==b.m?"-"+b.d:" - "+short(b))};
- const chip=(w,tag,blk)=>`<button class="${blk?"blk":""}" data-m="${w[0].m}" data-d="${w[0].d}"><span>${lab(w)}</span><small>${tag}</small></button>`;
- const tagY=w=>{const t=[];if(w.some(x=>x.y=="G"))t.push("green day");if(w.some(x=>x.y=="B"))t.push("blue day");return t.join(", ")};
+ const chip=(w,tag,blk,m,d)=>`<button class="${blk?"blk":""}" data-m="${m||w[0].m}" data-d="${d||w[0].d}"><span>${LAB(w)}</span><small>${tag}</small></button>`;
  const both=x=>x.k=="f"&&x.s=="f";
  const runs=p=>{const r=[];let c=[];D.forEach(x=>{if(p(x))c.push(x);else{if(c.length)r.push(c);c=[]}});if(c.length)r.push(c);return r};
- let h="<h3>No leave needed</h3><div class=\"chips\">"+runs(both).map(w=>chip(w,tagY(w),w.length>=3)).join("")+"</div>";
- const ok=[];
- for(let L=2;L<=6;L++)for(let i=0;i+L<=D.length;i++){const w=D.slice(i,i+L),lk=w.filter(x=>x.k!="f"),ls=w.filter(x=>x.s=="w");if(lk.length+ls.length==1&&w.some(both))ok.push({i,L,w,lk,ls})}
- const mx=ok.filter(a=>!ok.some(b=>b!==a&&b.i<=a.i&&b.i+b.L>=a.i+a.L)).sort((a,b)=>b.L-a.L||a.i-b.i);
- const lc=o=>chip(o.w,o.lk.length?"Karl "+(o.lk[0].k=="o"?"skip OT ":"leave ")+short(o.lk[0]):"Sheila leave "+short(o.ls[0]),o.L>=4);
- h+="<h3>With 1 leave day</h3><div class=\"chips\">"+mx.filter(o=>o.L>=3).map(lc).join("")+"</div><details><summary>More 2-day options</summary><div class=\"chips\">"+mx.filter(o=>o.L<3).map(lc).join("")+"</div></details>";
- const nf=x=>(x.k!="f"?1:0)+(x.s!="f"?1:0);const ok2=[];
- for(let L=2;L<=6;L++)for(let i=0;i+L<=D.length;i++){const w=D.slice(i,i+L);if(w.reduce((a,x)=>a+nf(x),0)==1&&w.some(both))ok2.push({i,L,w})}
- const mx2=ok2.filter(a=>!ok2.some(b=>b!==a&&b.i<=a.i&&b.i+b.L>=a.i+a.L)).sort((a,b)=>b.L-a.L||a.i-b.i);
- mx2.forEach(o=>{const x=o.w.find(z=>nf(z)==1);o.lv=x;o.who=x.k!="f"?"Karl":"Sheila";o.ty=(x.k!="f"?x.k=="o":x.s=="m")?"overtime":"regular work"});
- h+="<h3>Best days to take 1 leave</h3>";
- [["Karl","regular work","Karl - leave on a regular work day"],["Karl","overtime","Karl - leave on an overtime day"],["Sheila","regular work","Sheila - leave on a regular work day"],["Sheila","overtime","Sheila - leave on an overtime day"]].forEach(([p,t,n],gi)=>{const g=mx2.filter(o=>o.who==p&&o.ty==t);if(g.length)h+=`<details${gi==0?" open":""}><summary>${n} (${g.length})</summary><div class="chips">`+g.map(o=>chip(o.w,"leave "+short(o.lv)+" · "+o.L+" days off",o.L>=4)).join("")+"</div></details>"});
- const by={};D.forEach(x=>{if(x.k=="f"&&x.s=="m")(by[x.m]=by[x.m]||[]).push(x)});
- h+="<details><summary>If Sheila gets 2 days off</summary>"+Object.keys(by).map(m=>`<div class="mrow"><b>${MN[m-1].slice(0,3)}</b><span>${by[m].map(x=>`<button data-m="${x.m}" data-d="${x.d}">${x.d}</button>`).join("")}</span></div>`).join("")+"</details>";
+ let h="<h3>No leave needed</h3><div class=\"chips\">"+runs(both).map(w=>chip(w,w.some(x=>x.y=="G")?"green day":"",w.length>=3)).join("")+"</div>";
+ const grp=(n,list,open,tag)=>list.length?`<details${open?" open":""}><summary>${n} (${list.length})</summary><div class="chips">`+list.map(o=>chip(o.w,tag(o)+" · "+o.L+(o.L==1?" day":" days")+" off",o.L>=4)).join("")+"</div></details>":"";
+ const A=LW();
+ h+="<h3>Karl cancels overtime</h3>"+grp("Cancel 1 yellow overtime, no leave",A.filter(o=>o.cat=="co"),true,o=>"cancel "+SH(o.ot));
+ h+="<h3>Take 1 leave</h3>"+[["Karl","regular work"],["Sheila","regular work"],["Sheila","overtime"]].map(([p,t],gi)=>grp(`${p} - leave on ${t==="overtime"?"an overtime":"a regular work"} day`,A.filter(o=>o.cat=="lv"&&o.lv.who==p&&o.lv.ty==t),gi==0,o=>"leave "+SH(o.lv.x))).join("");
+ const CL=A.filter(o=>o.cat=="cl");if(CL.length)h+="<h3>Cancel overtime + 1 leave</h3>"+grp("Karl cancels OT and one of you takes leave",CL,false,o=>"cancel "+SH(o.ot)+", "+o.lv.who+" leave "+SH(o.lv.x));
+ const by={};D.forEach(x=>{if((x.k=="f"||x.k=="o")&&x.s=="m")(by[x.m]=by[x.m]||[]).push(x)});
+ h+="<details><summary>If Sheila gets 2 days off</summary>"+Object.keys(by).map(m=>`<div class="mrow"><b>${MN[m-1].slice(0,3)}</b><span>${by[m].map(x=>`<button data-m="${x.m}" data-d="${x.d}">${x.d}${x.k=="o"?"*":""}</button>`).join("")}</span></div>`).join("")+"<div class=\"note\" style=\"color:var(--mute);font-size:13px\">* Karl cancels his yellow overtime</div></details>";
  $("v3").innerHTML=h;
 }
 best();render();
