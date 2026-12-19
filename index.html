@@ -108,7 +108,7 @@ const YT=c=>c=="B"?"Holiday - work schedule":yoff(c)?"Rest day":c=="Y"?"Overtime
 const CT=(c,m,d)=>{const t=coff(c)?"Rest day":c=="T"?"Overtime":"Work schedule";return CH[m+"-"+d]?"Holiday - "+t.toLowerCase():t};
 function res(m,d){const y=yc(m,d),c=cc(m,d);if(yoff(y)&&coff(c))return "meet";if(y=="Y"&&coff(c))return "yellow";return ""}
 const fmt=(m,d)=>new Date(2027,m-1,d).toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"});
-let M=2,sel=null,V=1;
+let M=1,sel=null,V=1;
 const $=id=>document.getElementById(id);
 const dim=m=>new Date(2027,m,0).getDate(), off1=m=>(new Date(2027,m-1,1).getDay()+6)%7;
 const DOW=["Mon","Tue","Wed","Thu","Fri","Sat","Sun"].map(x=>`<div class="dow">${x}</div>`).join("");
